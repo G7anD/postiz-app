@@ -5,10 +5,17 @@ import { RefreshTokens } from './tasks/refresh.tokens';
 import { ConfigurationTask } from './tasks/configuration';
 import { AgentRun } from './tasks/agent.run';
 import { CreateOrg } from './tasks/create.org';
+import { getTemporalModule } from '@gitroom/nestjs-libraries/temporal/temporal.module';
 import { AgentModule } from '@gitroom/nestjs-libraries/agent/agent.module';
 
 @Module({
-  imports: [ExternalCommandModule, DatabaseModule, AgentModule],
+  // NotificationService (DatabaseModule) needs TemporalService; getTemporalModule(false) is the client only, no workers
+  imports: [
+    ExternalCommandModule,
+    getTemporalModule(false),
+    DatabaseModule,
+    AgentModule,
+  ],
   controllers: [],
   providers: [RefreshTokens, ConfigurationTask, AgentRun, CreateOrg],
   get exports() {

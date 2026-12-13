@@ -83,5 +83,12 @@ export class CreateOrg {
       process.stderr.write(`create-org failed: ${err?.message}\n`);
       process.exitCode = 1;
     }
+    this.exit();
   }
+
+  // The Redis/Temporal connections of the app context keep the process alive
+  // after the work is done, so a one-shot command ends it itself.
+  exit = () => {
+    setImmediate(() => process.exit(process.exitCode ?? 0));
+  };
 }

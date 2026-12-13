@@ -1,0 +1,21 @@
+{
+  "extends": "./apps/backend/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "types": ["jest", "node"],
+    "incremental": false
+  },
+  "include": [],
+  "files": [
+    "libraries/helpers/src/utils/public.base.url.spec.ts",
+    "libraries/nestjs-libraries/src/upload/local.storage.spec.ts",
+    "libraries/nestjs-libraries/src/integrations/social/public.base.url.providers.spec.ts",
+    "apps/backend/src/public-api/routes/v1/public.connect.controller.spec.ts",
+    "apps/commands/src/tasks/create.org.spec.ts"
+  ]
+}

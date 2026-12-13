@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { LocalStorage } from './local.storage';
@@ -53,10 +53,12 @@ describe('LocalStorage public urls', () => {
     process.env.PUBLIC_BASE_URL = 'https://brendi.uz';
     const fresh = await upload();
 
-    const files = () =>
-      readdirSync(dir, { recursive: true }).filter((f) =>
-        String(f).endsWith('.png')
-      );
+    const walk = (folder: string): string[] =>
+      readdirSync(folder).flatMap((name) => {
+        const full = join(folder, name);
+        return statSync(full).isDirectory() ? walk(full) : [full];
+      });
+    const files = () => walk(dir).filter((f) => f.endsWith('.png'));
     expect(files()).toHaveLength(2);
 
     await storage.removeFile(old.path); // saved under FRONTEND_URL

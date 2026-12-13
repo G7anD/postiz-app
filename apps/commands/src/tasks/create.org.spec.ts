@@ -75,7 +75,10 @@ describe('create-org', () => {
     });
 
     it('prints the id and key to stdout once and nothing to stderr', async () => {
-      await new CreateOrg(makeService() as any).create('Lily Art Studio');
+      const command = new CreateOrg(makeService() as any);
+      command.exit = jest.fn();
+      await command.create('Lily Art Studio');
+      expect(command.exit).toHaveBeenCalledTimes(1);
       expect(out).toHaveBeenCalledTimes(1);
       expect(out).toHaveBeenCalledWith('ORG_ID=org-1\nAPI_KEY=KEY123\n');
       expect(err).not.toHaveBeenCalled();
@@ -86,7 +89,9 @@ describe('create-org', () => {
       const service = makeService({
         getOrgByName: jest.fn().mockResolvedValue({ id: 'x' }),
       });
-      await new CreateOrg(service as any).create('Lily Art Studio');
+      const command = new CreateOrg(service as any);
+      command.exit = jest.fn();
+      await command.create('Lily Art Studio');
       expect(out).not.toHaveBeenCalled();
       expect(String(err.mock.calls[0][0])).toContain('already exists');
       expect(process.exitCode).toBe(1);
