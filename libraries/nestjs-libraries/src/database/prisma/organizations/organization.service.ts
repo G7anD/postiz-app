@@ -51,6 +51,10 @@ export class OrganizationService {
     return this._organizationRepository.getOrgById(id);
   }
 
+  getOrgByName(name: string) {
+    return this._organizationRepository.getOrgByName(name);
+  }
+
   getOrgByIdWithSubscription(id: string) {
     return this._organizationRepository.getOrgByIdWithSubscription(id);
   }

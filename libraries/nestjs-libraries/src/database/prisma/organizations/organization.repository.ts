@@ -286,6 +286,18 @@ export class OrganizationRepository {
     });
   }
 
+  // Organization.name is not unique in the schema; used to refuse a duplicate
+  // when an organization is created from the command line
+  getOrgByName(name: string) {
+    return this._organization.model.organization.findFirst({
+      where: {
+        name: { equals: name, mode: 'insensitive' },
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+  }
+
   getOrgByIdWithSubscription(id: string) {
     return this._organization.model.organization.findUnique({
       where: {

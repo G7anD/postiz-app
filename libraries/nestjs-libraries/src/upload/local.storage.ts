@@ -6,6 +6,10 @@ import { pipeline } from 'stream/promises';
 import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { parseDataUrl } from '@gitroom/nestjs-libraries/upload/data.url';
+import {
+  knownPublicBaseUrls,
+  publicBaseUrl,
+} from '@gitroom/helpers/utils/public.base.url';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { fileTypeFromBuffer } = require('file-type');
 
@@ -46,7 +50,7 @@ export class LocalStorage implements IUploadProvider {
     return {
       filename,
       filePath: `${dir}/${filename}`,
-      path: process.env.FRONTEND_URL + '/uploads' + `${innerPath}/${filename}`,
+      path: publicBaseUrl() + '/uploads' + `${innerPath}/${filename}`,
     };
   }
 
@@ -142,10 +146,13 @@ export class LocalStorage implements IUploadProvider {
   // stored media name or path, so only a file inside the upload directory is
   // ever deleted: resolve() collapses any `..` segments before the comparison
   async removeFile(filePath: string): Promise<void> {
-    const publicPrefix = process.env.FRONTEND_URL + '/uploads';
+    // Files saved before PUBLIC_BASE_URL was set carry the FRONTEND_URL prefix
+    const publicPrefix = knownPublicBaseUrls()
+      .map((publicBase) => publicBase + '/uploads')
+      .find((prefix) => filePath.startsWith(prefix));
     const base = resolve(String(this.uploadDirectory));
     const localPath = resolve(
-      filePath.startsWith(publicPrefix)
+      publicPrefix
         ? this.uploadDirectory + filePath.slice(publicPrefix.length)
         : filePath
     );

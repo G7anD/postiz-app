@@ -1,3 +1,4 @@
+import { socialRedirectUri } from '@gitroom/helpers/utils/public.base.url';
 import {
   AnalyticsData,
   AnalyticsPostItem,
@@ -321,7 +322,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         `https://www.facebook.com/${META_GRAPH_API_VERSION}/dialog/oauth` +
         `?client_id=${process.env.FACEBOOK_APP_ID}` +
         `&redirect_uri=${encodeURIComponent(
-          `${process.env.FRONTEND_URL}/integrations/social/facebook`
+          socialRedirectUri('facebook')
         )}` +
         `&state=${state}` +
         `&scope=${this.scopes.join(',')}`,
@@ -358,7 +359,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         `https://graph.facebook.com/${META_GRAPH_API_VERSION}/oauth/access_token` +
           `?client_id=${process.env.FACEBOOK_APP_ID}` +
           `&redirect_uri=${encodeURIComponent(
-            `${process.env.FRONTEND_URL}/integrations/social/facebook${
+            `${socialRedirectUri('facebook')}${
               params.refresh ? `?refresh=${params.refresh}` : ''
             }`
           )}` +

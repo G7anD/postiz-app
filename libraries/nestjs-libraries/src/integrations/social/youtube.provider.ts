@@ -1,3 +1,4 @@
+import { socialRedirectUri } from '@gitroom/helpers/utils/public.base.url';
 import {
   AnalyticsData,
   AnalyticsPostItem,
@@ -42,7 +43,7 @@ const clientAndYoutube = () => {
   const client = new google.auth.OAuth2({
     clientId: process.env.YOUTUBE_CLIENT_ID,
     clientSecret: process.env.YOUTUBE_CLIENT_SECRET,
-    redirectUri: `${process.env.FRONTEND_URL}/integrations/social/youtube`,
+    redirectUri: socialRedirectUri('youtube'),
   });
 
   const youtube = (newClient: OAuth2Client) =>
@@ -324,7 +325,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         access_type: 'offline',
         prompt: 'consent',
         state,
-        redirect_uri: `${process.env.FRONTEND_URL}/integrations/social/youtube`,
+        redirect_uri: socialRedirectUri('youtube'),
         scope: this.scopes.slice(0),
       }),
       codeVerifier: makeSecureId(11),

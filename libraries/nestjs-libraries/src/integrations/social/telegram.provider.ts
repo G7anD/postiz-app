@@ -16,10 +16,11 @@ import TelegramBot from 'node-telegram-bot-api';
 import { Integration } from '@prisma/client';
 import striptags from 'striptags';
 import { closeSync, fstatSync, openSync, readSync } from 'fs';
+import { stripKnownPublicBase } from '@gitroom/helpers/utils/public.base.url';
 
 const telegramBot = new TelegramBot(process.env.TELEGRAM_TOKEN!);
 // Added to support local storage posting
-const frontendURL = process.env.FRONTEND_URL || 'http://localhost:5000';
+const frontendURLFallback = 'http://localhost:5000';
 const mediaStorage = process.env.STORAGE_PROVIDER || 'local';
 
 export class TelegramProvider extends SocialAbstract implements SocialProvider {
@@ -145,8 +146,14 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
   private processMedia(mediaFiles: PostDetails['media']) {
     return (mediaFiles || []).map((media) => {
       let mediaUrl = media.path;
-      if (mediaStorage === 'local' && mediaUrl.startsWith(frontendURL)) {
-        mediaUrl = mediaUrl.replace(frontendURL, '');
+      // Local files are read from disk, never downloaded again by url (videos
+      // go up to 30-38 MB). Media saved under either public base (PUBLIC_BASE_URL
+      // or the older FRONTEND_URL) is recognised.
+      if (mediaStorage === 'local') {
+        const localPart = stripKnownPublicBase(mediaUrl, frontendURLFallback);
+        if (localPart !== undefined) {
+          mediaUrl = localPart;
+        }
       }
       // node-telegram-bot-api uploads any existing local path it is given, so
       // everything that isn't a url has to be a file of the upload directory
