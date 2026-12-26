@@ -282,6 +282,15 @@ export class IntegrationRepository {
     });
   }
 
+  // saving this account's key would bring a deleted row back, with what is
+  // still queued on it
+  async hasDeletedIntegration(org: string, internalId: string) {
+    return !!(await this._integration.model.integration.findFirst({
+      select: { id: true },
+      where: { organizationId: org, internalId, deletedAt: { not: null } },
+    }));
+  }
+
   async getIntegrationByInternalId(org: string, internalId: string) {
     return this.decryptTokens(
       await this._integration.model.integration.findFirst({

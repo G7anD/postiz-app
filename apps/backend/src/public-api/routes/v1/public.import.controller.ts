@@ -128,6 +128,11 @@ export class PublicImportController {
       throw new HttpException({ msg: 'This account is connected in another way' }, 409);
     }
 
+    // a channel somebody deleted is never brought back by itself
+    if (!existing && (await this._integrationService.hasDeletedIntegration(org.id, instagramId))) {
+      throw new HttpException({ msg: 'This channel was deleted', code: 'channel_deleted' }, 409);
+    }
+
     // the key is checked before anything is overwritten
     const account = await this.graph(`/${instagramId}?fields=id,username,name,profile_picture_url`, token);
     await this.graph(`/${instagramId}/content_publishing_limit`, token);

@@ -186,6 +186,10 @@ export class IntegrationService {
     return this._integrationRepository.getIntegrationById(org, id);
   }
 
+  hasDeletedIntegration(org: string, internalId: string) {
+    return this._integrationRepository.hasDeletedIntegration(org, internalId);
+  }
+
   getIntegrationByInternalId(org: string, internalId: string) {
     return this._integrationRepository.getIntegrationByInternalId(
       org,

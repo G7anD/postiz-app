@@ -31,8 +31,9 @@ describe('PublicImportController', () => {
   const save = jest.fn();
   const removeKey = jest.fn();
   const enable = jest.fn();
+  const deleted = jest.fn();
   // nothing else of the service is given: a call to a post or delete method would throw
-  const controller = new PublicImportController({ getIntegrationsList: list, createOrUpdateIntegration: save, removeKey, enableChannel: enable } as any);
+  const controller = new PublicImportController({ getIntegrationsList: list, createOrUpdateIntegration: save, removeKey, enableChannel: enable, hasDeletedIntegration: deleted } as any);
   const graph = jest.fn();
   const answer = (status: number, json: object) => ({ ok: status < 400, status, json: async () => json });
 
@@ -47,6 +48,15 @@ describe('PublicImportController', () => {
   afterAll(() => delete process.env.BRENDI_IMPORT_HOSTS);
 
   const run = (req = request(), b: object = body) => controller.importInstagram(org, req, b);
+
+  it('never brings a deleted channel back: 409 with its own code, nothing saved or asked of Meta', async () => {
+    list.mockResolvedValue([]);
+    deleted.mockResolvedValue(true);
+    await expect(run()).rejects.toMatchObject({ status: 409, response: { code: 'channel_deleted' } });
+    expect(deleted).toHaveBeenCalledWith('org-1', IG);
+    expect(save).not.toHaveBeenCalled();
+    expect(graph).not.toHaveBeenCalled();
+  });
 
   it('puts the key on the channel the organization already has, under the same id', async () => {
     await expect(run()).resolves.toEqual({ id: 'int-1', name: 'Avtomaktab', disabled: false, created: false });
