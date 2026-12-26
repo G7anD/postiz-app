@@ -384,6 +384,10 @@ export class IntegrationService {
     }
   }
 
+  saveRefreshedKey(org: string, id: string, token: string, refreshToken: string, expiresIn?: number) {
+    return this._integrationRepository.saveRefreshedKey(org, id, token, refreshToken, expiresIn);
+  }
+
   async removeKey(org: string, id: string) {
     return this._integrationRepository.removeKey(org, id);
   }

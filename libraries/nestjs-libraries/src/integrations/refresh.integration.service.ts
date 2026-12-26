@@ -28,14 +28,17 @@ export class RefreshIntegrationService {
       return false as const;
     }
 
-    // the key may have been taken away while the provider was answering
-    // (brendi.uz disconnect): writing the new one would bring the channel back
-    const stored = await this._integrationService.getIntegrationById(
-      integration.organizationId,
-      integration.id
-    );
-    if (stored && stored.token === '') {
-      return false as const;
+    // an Instagram channel's key can be taken away at any moment (brendi.uz
+    // disconnect), so the new one is written only if the old one is still there
+    if (integration.providerIdentifier.startsWith('instagram')) {
+      const kept = await this._integrationService.saveRefreshedKey(
+        integration.organizationId,
+        integration.id,
+        refresh.accessToken,
+        refresh.refreshToken,
+        refresh.expiresIn
+      );
+      return kept ? refresh : (false as const);
     }
 
     await this._integrationService.createOrUpdateIntegration(

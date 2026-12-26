@@ -4,28 +4,36 @@ jest.mock('nestjs-temporal-core', () => ({ TemporalService: class {} }));
 
 import { RefreshIntegrationService } from './refresh.integration.service';
 
-const channel = {
-  id: 'int-1', organizationId: 'org-1', providerIdentifier: 'instagram-standalone', internalId: '1', rootInternalId: '1',
+const channel = (providerIdentifier: string) => ({
+  id: 'int-1', organizationId: 'org-1', providerIdentifier, internalId: '1', rootInternalId: '1',
   name: 'Lily', picture: '', token: 'old', refreshToken: 'old-refresh',
-} as any;
+}) as any;
 
-const service = (stored: unknown) => {
+const service = (kept: boolean) => {
   const save = jest.fn();
+  const saveKey = jest.fn().mockResolvedValue(kept);
   const manager = { getSocialIntegration: () => ({ refreshToken: async () => ({ accessToken: 'new', refreshToken: 'new-refresh', expiresIn: 60 }) }) };
-  const integrations = { createOrUpdateIntegration: save, getIntegrationById: jest.fn().mockResolvedValue(stored) };
-  return { save, refresh: () => new RefreshIntegrationService(manager as any, integrations as any, {} as any).refresh(channel) };
+  const integrations = { createOrUpdateIntegration: save, saveRefreshedKey: saveKey };
+  const refresh = (provider: string) => new RefreshIntegrationService(manager as any, integrations as any, {} as any).refresh(channel(provider));
+  return { save, saveKey, refresh };
 };
 
-describe('a key taken away while a refresh is in flight', () => {
-  it('is not put back', async () => {
-    const s = service({ ...channel, token: '', refreshNeeded: true });
-    await expect(s.refresh()).resolves.toBe(false);
+describe('refreshing an Instagram key', () => {
+  it('writes nothing over a key that was taken away', async () => {
+    const s = service(false);
+    await expect(s.refresh('instagram-standalone')).resolves.toBe(false);
     expect(s.save).not.toHaveBeenCalled();
   });
 
-  it('a channel that still has its key is refreshed as before', async () => {
-    const s = service(channel);
-    await expect(s.refresh()).resolves.toMatchObject({ accessToken: 'new' });
+  it('saves the new key of a channel that still has one', async () => {
+    const s = service(true);
+    await expect(s.refresh('instagram-standalone')).resolves.toMatchObject({ accessToken: 'new' });
+    expect(s.saveKey).toHaveBeenCalledWith('org-1', 'int-1', 'new', 'new-refresh', 60);
+  });
+
+  it('other networks are refreshed as before', async () => {
+    const s = service(false);
+    await expect(s.refresh('linkedin')).resolves.toMatchObject({ accessToken: 'new' });
     expect(s.save).toHaveBeenCalledTimes(1);
   });
 });

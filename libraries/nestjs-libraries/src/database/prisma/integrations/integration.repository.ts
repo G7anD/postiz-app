@@ -471,6 +471,32 @@ export class IntegrationRepository {
     return this.decryptTokens(upsert);
   }
 
+  // One statement, so a key taken away (removeKey) or a deleted channel cannot
+  // be brought back by a refresh that started before. An empty key is stored
+  // empty, not encrypted, which is what the condition reads.
+  async saveRefreshedKey(
+    org: string,
+    id: string,
+    token: string,
+    refreshToken: string,
+    expiresIn?: number
+  ) {
+    const { count } = await this._integration.model.integration.updateMany({
+      where: { id, organizationId: org, deletedAt: null, token: { not: '' } },
+      data: {
+        token: await this._encryptionService.encrypt(token),
+        ...(refreshToken
+          ? { refreshToken: await this._encryptionService.encrypt(refreshToken) }
+          : {}),
+        ...(expiresIn
+          ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
+          : {}),
+        refreshNeeded: false,
+      },
+    });
+    return count > 0;
+  }
+
   async needsToBeRefreshed() {
     const integrations = await this._integration.model.integration.findMany({
       where: {
