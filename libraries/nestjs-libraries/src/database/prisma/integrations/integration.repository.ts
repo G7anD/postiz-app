@@ -482,7 +482,13 @@ export class IntegrationRepository {
     expiresIn?: number
   ) {
     const { count } = await this._integration.model.integration.updateMany({
-      where: { id, organizationId: org, deletedAt: null, token: { not: '' } },
+      where: {
+        id,
+        organizationId: org,
+        deletedAt: null,
+        providerIdentifier: { startsWith: 'instagram' },
+        token: { not: '' },
+      },
       data: {
         token: await this._encryptionService.encrypt(token),
         ...(refreshToken

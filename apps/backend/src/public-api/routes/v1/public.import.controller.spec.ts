@@ -164,6 +164,15 @@ describe('PublicImportController', () => {
     await expect(stop(request(), {})).rejects.toMatchObject({ status: 400 });
   });
 
+  it('never touches a channel another brand of the organization holds', async () => {
+    await expect(run(request(), { ...body, except: ['int-1'] })).rejects.toMatchObject({ status: 423 });
+    expect(save).not.toHaveBeenCalled();
+    await expect(stop(request(), { instagramId: IG, username: 'avtomaktab', except: ['int-1'] })).resolves.toEqual({ ids: [] });
+    expect(removeKey).not.toHaveBeenCalled();
+    await expect(stop(request(), { instagramId: IG, except: 'int-1' })).rejects.toMatchObject({ status: 400 });
+    await expect(run(request(), { ...body, except: [1] })).rejects.toMatchObject({ status: 400 });
+  });
+
   it('stopping is behind the same door as the import', async () => {
     await expect(stop(request({ host: 'nashrchi.avtomaktab.com' }))).rejects.toMatchObject({ status: 404 });
     await expect(stop(request({}, { authOrgId: 'org-9' }))).rejects.toMatchObject({ status: 403 });

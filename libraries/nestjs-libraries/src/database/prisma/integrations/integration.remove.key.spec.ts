@@ -34,7 +34,7 @@ describe('IntegrationRepository.removeKey', () => {
     const repository = new IntegrationRepository({ model: { integration: { updateMany } } } as any, undefined as any, undefined as any, undefined as any, undefined as any, undefined as any, encryption as any);
     await expect(repository.saveRefreshedKey('org-1', 'int-1', 'new', '', 60)).resolves.toBe(false);
     const [{ where, data }] = updateMany.mock.calls[0];
-    expect(where).toEqual({ id: 'int-1', organizationId: 'org-1', deletedAt: null, token: { not: '' } });
+    expect(where).toEqual({ id: 'int-1', organizationId: 'org-1', deletedAt: null, providerIdentifier: { startsWith: 'instagram' }, token: { not: '' } });
     expect(data).toMatchObject({ token: 'enc:new', refreshNeeded: false });
     expect(data).not.toHaveProperty('refreshToken');
     expect(data).not.toHaveProperty('deletedAt');

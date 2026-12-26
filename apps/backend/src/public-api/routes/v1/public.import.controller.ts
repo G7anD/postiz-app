@@ -22,6 +22,9 @@ import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/s
 // channel stops publishing and all of its posts stay. Never use the public
 // DELETE /integrations/:id for that, it deletes the posts.
 //
+// An organization may serve several brands of the platform. `except` names the
+// channels held by the other brands: neither route ever writes to those.
+//
 // Both routes are closed unless BRENDI_IMPORT_HOSTS names the host they are
 // called by on the internal network, and they take an organization API key only.
 
@@ -34,7 +37,18 @@ interface ImportBody {
   token?: unknown;
   instagramId?: unknown;
   username?: unknown;
+  except?: unknown;
 }
+
+const otherBrands = (except: unknown): Set<string> => {
+  if (except === undefined) {
+    return new Set();
+  }
+  if (!Array.isArray(except) || except.length > 1000 || !except.every((x) => typeof x === 'string' && x.length <= 100)) {
+    throw new HttpException({ msg: 'except must be a list of channel ids' }, 400);
+  }
+  return new Set(except as string[]);
+};
 
 // Reached the way the platform reaches it: by an internal host name and
 // through one proxy only. A request from the public site arrives with the
@@ -97,8 +111,13 @@ export class PublicImportController {
       throw new HttpException({ msg: 'token, instagramId and username are required' }, 400);
     }
 
+    const held = otherBrands(body.except);
     const channels = await this._integrationService.getIntegrationsList(org.id);
     const existing = channels.find((c) => c.internalId === instagramId);
+    // another brand of the platform posts through this channel
+    if (existing && held.has(existing.id)) {
+      throw new HttpException({ msg: 'This channel belongs to another brand' }, 423);
+    }
     // A channel of the other Instagram login, or the same account under
     // another id: taking it over (or making a twin) is not clearly safe.
     if (
@@ -191,9 +210,11 @@ export class PublicImportController {
       throw new HttpException({ msg: 'instagramId or id is required' }, 400);
     }
 
+    const held = otherBrands(body.except);
     // the other Instagram login keeps the account under another id: the username finds it
     const mine = (await this._integrationService.getIntegrationsList(org.id)).filter(
       (c) =>
+        !held.has(c.id) &&
         c.providerIdentifier.startsWith('instagram') &&
         (c.id === id || c.internalId === instagramId || sameName(c, username))
     );
