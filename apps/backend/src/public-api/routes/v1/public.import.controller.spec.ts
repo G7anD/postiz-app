@@ -138,7 +138,7 @@ describe('PublicImportController', () => {
       channel({ id: 'int-3', internalId: '888888', profile: 'boshqa' }),
       channel({ id: 'int-4', internalId: IG, providerIdentifier: 'youtube', profile: 'avtomaktab' }),
     ]);
-    await expect(stop()).resolves.toEqual({ found: true });
+    await expect(stop()).resolves.toEqual({ ids: ['int-1', 'int-2'] });
     expect(list).toHaveBeenCalledWith('org-1');
     expect(removeKey.mock.calls).toEqual([['org-1', 'int-1'], ['org-1', 'int-2']]);
     expect(save).not.toHaveBeenCalled();
@@ -147,10 +147,17 @@ describe('PublicImportController', () => {
 
   it('an account with no channel is nothing to stop, and a failed write is not a success', async () => {
     list.mockResolvedValue([]);
-    await expect(stop()).resolves.toEqual({ found: false });
+    await expect(stop()).resolves.toEqual({ ids: [] });
     list.mockResolvedValue([channel()]);
     removeKey.mockRejectedValue(new Error('db'));
     await expect(stop()).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('finds a channel by its own id when that is all the platform knows, and only an Instagram one', async () => {
+    list.mockResolvedValue([channel(), channel({ id: 'yt-1', internalId: '777777', providerIdentifier: 'youtube', profile: 'x' })]);
+    await expect(stop(request(), { id: 'int-1' })).resolves.toEqual({ ids: ['int-1'] });
+    await expect(stop(request(), { id: 'yt-1' })).resolves.toEqual({ ids: [] });
+    await expect(stop(request(), {})).rejects.toMatchObject({ status: 400 });
   });
 
   it('stopping is behind the same door as the import', async () => {

@@ -154,30 +154,35 @@ export class PublicImportController {
     return { id: saved.id, name: saved.name, disabled: false, created: !existing };
   }
 
-  // Safe to call again, and for an account that has no channel (found: false).
+  // Safe to call again, and for an account that has no channel (ids: []). The
+  // account is named by its Instagram id, or by the channel's own id where the
+  // platform knows only that.
   @Post('/integrations/instagram/stop')
   async stopInstagram(
     @GetOrgFromRequest() org: Organization,
     @Req() req: Request,
-    @Body() body: Omit<ImportBody, 'token'>
+    @Body() body: Omit<ImportBody, 'token'> & { id?: unknown }
   ) {
     onlyPlatform(org, req);
 
-    const { instagramId, username = '' } = body || {};
+    const { instagramId = '', id = '', username = '' } = body || {};
     if (
       typeof instagramId !== 'string' ||
-      !/^\d{5,30}$/.test(instagramId) ||
+      !/^(\d{5,30})?$/.test(instagramId) ||
+      typeof id !== 'string' ||
+      id.length > 100 ||
+      (!instagramId && !id) ||
       typeof username !== 'string' ||
       username.length > 100
     ) {
-      throw new HttpException({ msg: 'instagramId is required' }, 400);
+      throw new HttpException({ msg: 'instagramId or id is required' }, 400);
     }
 
     // the other Instagram login keeps the account under another id: the username finds it
     const mine = (await this._integrationService.getIntegrationsList(org.id)).filter(
       (c) =>
         c.providerIdentifier.startsWith('instagram') &&
-        (c.internalId === instagramId || sameName(c, username))
+        (c.id === id || c.internalId === instagramId || sameName(c, username))
     );
     try {
       for (const channel of mine) {
@@ -187,7 +192,7 @@ export class PublicImportController {
       throw new HttpException({ msg: 'Could not stop the channel' }, 500);
     }
 
-    return { found: mine.length > 0 };
+    return { ids: mine.map((c) => c.id) };
   }
 
   // 422: Meta refused the key, so the same key will not work later. 502: Meta did not answer or asked to wait.
