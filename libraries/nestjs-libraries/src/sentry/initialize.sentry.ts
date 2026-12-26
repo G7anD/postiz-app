@@ -25,6 +25,14 @@ export const setSentryUserContext = (params: {
   }
 };
 
+// The brendi.uz Instagram import carries an access token in its body: it never leaves the server in an error report or a trace.
+export const withoutImportBody = <T extends { request?: { url?: string; data?: unknown } }>(event: T): T => {
+  if (event.request?.url?.includes('/integrations/instagram/import')) {
+    delete event.request.data;
+  }
+  return event;
+};
+
 export const initializeSentry = (appName: string, allowLogs = false) => {
   if (!process.env.NEXT_PUBLIC_SENTRY_DSN) {
     return null;
@@ -46,6 +54,8 @@ export const initializeSentry = (appName: string, allowLogs = false) => {
       environment: process.env.NODE_ENV || 'development',
       dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
       spotlight: process.env.SENTRY_SPOTLIGHT === '1',
+      beforeSend: withoutImportBody,
+      beforeSendTransaction: withoutImportBody,
       integrations: [
         // Add our Profiling integration
         nodeProfilingIntegration(),
