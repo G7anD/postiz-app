@@ -15,6 +15,7 @@ jest.mock('@gitroom/backend/services/auth/permissions/permission.exception.class
   Sections: { CHANNEL: 'channel' },
 }));
 
+import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { PublicImportController } from './public.import.controller';
 
 const TOKEN = 'EAABsecretkey0123456789abcdefgh';
@@ -122,7 +123,10 @@ describe('PublicImportController', () => {
   it('switches a switched-off channel on again when the key is handed over', async () => {
     save.mockResolvedValue({ id: 'int-1', name: 'Avtomaktab', disabled: true });
     await expect(run()).resolves.toMatchObject({ disabled: false });
-    expect(enable).toHaveBeenCalledWith('org-1', Number.MAX_SAFE_INTEGER, 'int-1');
+    expect(enable).toHaveBeenCalledWith('org-1', pricing.FREE.channel, 'int-1');
+    // over the plan's channel limit: the channel stays off and the answer says so
+    enable.mockRejectedValueOnce(new Error('You have reached the maximum number of channels'));
+    await expect(run()).resolves.toMatchObject({ disabled: true });
     enable.mockClear();
     save.mockResolvedValue({ id: 'int-1', name: 'Avtomaktab', disabled: false });
     await run();

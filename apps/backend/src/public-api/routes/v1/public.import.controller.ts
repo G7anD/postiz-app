@@ -8,6 +8,7 @@ import {
   AuthorizationActions,
   Sections,
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 
@@ -141,17 +142,29 @@ export class PublicImportController {
         undefined,
         TIMEZONE_MINUTES
       );
-      // the person has just asked for this channel to publish: saving a key does
-      // not switch a switched-off channel on by itself
-      if (saved.disabled) {
-        await this._integrationService.enableChannel(org.id, Number.MAX_SAFE_INTEGER, saved.id);
-      }
     } catch {
       // a database error text could carry the values that were being written
       throw new HttpException({ msg: 'Could not save the channel' }, 500);
     }
 
-    return { id: saved.id, name: saved.name, disabled: false, created: !existing };
+    // the person has just asked for this channel to publish: saving a key does
+    // not switch a switched-off channel on by itself. Switching it on keeps the
+    // plan's channel limit, the same one the dashboard keeps.
+    let disabled = !!saved.disabled;
+    if (disabled) {
+      try {
+        await this._integrationService.enableChannel(
+          org.id,
+          (org as any).subscription?.totalChannels || pricing.FREE.channel,
+          saved.id
+        );
+        disabled = false;
+      } catch {
+        // over the limit: the key is saved, the channel stays off, the answer says so
+      }
+    }
+
+    return { id: saved.id, name: saved.name, disabled, created: !existing };
   }
 
   // Safe to call again, and for an account that has no channel (ids: []). The

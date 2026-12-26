@@ -28,6 +28,16 @@ export class RefreshIntegrationService {
       return false as const;
     }
 
+    // the key may have been taken away while the provider was answering
+    // (brendi.uz disconnect): writing the new one would bring the channel back
+    const stored = await this._integrationService.getIntegrationById(
+      integration.organizationId,
+      integration.id
+    );
+    if (stored && stored.token === '') {
+      return false as const;
+    }
+
     await this._integrationService.createOrUpdateIntegration(
       undefined,
       !!socialProvider.oneTimeToken,
