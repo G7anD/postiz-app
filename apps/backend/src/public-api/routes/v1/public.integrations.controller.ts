@@ -332,6 +332,7 @@ export class PublicIntegrationsController {
         identifier: integration.providerIdentifier,
         picture: integration.picture,
         disabled: integration.disabled,
+        refreshNeeded: integration.refreshNeeded,
         profile: integration.profile,
         customer: integration.customer
           ? {

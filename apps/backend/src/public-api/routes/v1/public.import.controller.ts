@@ -17,8 +17,12 @@ import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/s
 // the organization already has (same Instagram id), so queued and published
 // posts stay; otherwise a channel is made.
 //
-// The route is closed unless BRENDI_IMPORT_HOSTS names the host it is called
-// by on the internal network, and it takes an organization API key only.
+// The second route takes that key away again when the person disconnects: the
+// channel stops publishing and all of its posts stay. Never use the public
+// DELETE /integrations/:id for that, it deletes the posts.
+//
+// Both routes are closed unless BRENDI_IMPORT_HOSTS names the host they are
+// called by on the internal network, and they take an organization API key only.
 
 const GRAPH = `https://graph.facebook.com/${META_GRAPH_API_VERSION}`;
 const TIMEZONE_MINUTES = 300; // Tashkent, the same the platform sends when it connects a channel
@@ -46,6 +50,25 @@ const internalCall = (req: Request): boolean => {
   return allowed.includes(host) && !forwarded.includes(',');
 };
 
+// 404 when closed, 403 for anything but the organization's own API key
+const onlyPlatform = (org: Organization, req: Request) => {
+  if (!internalCall(req)) {
+    throw new HttpException({ msg: 'Not found' }, 404);
+  }
+
+  // neither an OAuth app token nor a super admin acting for another organization
+  const { isOAuthApp, authOrgId } = req as Request & {
+    isOAuthApp?: boolean;
+    authOrgId?: string;
+  };
+  if (isOAuthApp || (authOrgId && authOrgId !== org.id)) {
+    throw new HttpException({ msg: 'Unauthorized' }, 403);
+  }
+};
+
+const sameName = (channel: { profile?: string | null }, username: string) =>
+  !!username && (channel.profile || '').toLowerCase() === username.toLowerCase();
+
 @ApiExcludeController()
 @Controller('/public/v1')
 export class PublicImportController {
@@ -58,18 +81,7 @@ export class PublicImportController {
     @Req() req: Request,
     @Body() body: ImportBody
   ) {
-    if (!internalCall(req)) {
-      throw new HttpException({ msg: 'Not found' }, 404);
-    }
-
-    // neither an OAuth app token nor a super admin acting for another organization
-    const { isOAuthApp, authOrgId } = req as Request & {
-      isOAuthApp?: boolean;
-      authOrgId?: string;
-    };
-    if (isOAuthApp || (authOrgId && authOrgId !== org.id)) {
-      throw new HttpException({ msg: 'Unauthorized' }, 403);
-    }
+    onlyPlatform(org, req);
 
     const { token, instagramId, username } = body || {};
     if (
@@ -86,14 +98,12 @@ export class PublicImportController {
 
     const channels = await this._integrationService.getIntegrationsList(org.id);
     const existing = channels.find((c) => c.internalId === instagramId);
-    const sameName = (c: { profile?: string | null }) =>
-      !!username && (c.profile || '').toLowerCase() === username.toLowerCase();
     // A channel of the other Instagram login, or the same account under
     // another id: taking it over (or making a twin) is not clearly safe.
     if (
       existing
         ? existing.providerIdentifier !== 'instagram'
-        : channels.some((c) => c.providerIdentifier.startsWith('instagram') && sameName(c))
+        : channels.some((c) => c.providerIdentifier.startsWith('instagram') && sameName(c, username))
     ) {
       throw new HttpException({ msg: 'This account is connected in another way' }, 409);
     }
@@ -131,12 +141,53 @@ export class PublicImportController {
         undefined,
         TIMEZONE_MINUTES
       );
+      // the person has just asked for this channel to publish: saving a key does
+      // not switch a switched-off channel on by itself
+      if (saved.disabled) {
+        await this._integrationService.enableChannel(org.id, Number.MAX_SAFE_INTEGER, saved.id);
+      }
     } catch {
       // a database error text could carry the values that were being written
       throw new HttpException({ msg: 'Could not save the channel' }, 500);
     }
 
-    return { id: saved.id, name: saved.name, disabled: !!saved.disabled, created: !existing };
+    return { id: saved.id, name: saved.name, disabled: false, created: !existing };
+  }
+
+  // Safe to call again, and for an account that has no channel (found: false).
+  @Post('/integrations/instagram/stop')
+  async stopInstagram(
+    @GetOrgFromRequest() org: Organization,
+    @Req() req: Request,
+    @Body() body: Omit<ImportBody, 'token'>
+  ) {
+    onlyPlatform(org, req);
+
+    const { instagramId, username = '' } = body || {};
+    if (
+      typeof instagramId !== 'string' ||
+      !/^\d{5,30}$/.test(instagramId) ||
+      typeof username !== 'string' ||
+      username.length > 100
+    ) {
+      throw new HttpException({ msg: 'instagramId is required' }, 400);
+    }
+
+    // the other Instagram login keeps the account under another id: the username finds it
+    const mine = (await this._integrationService.getIntegrationsList(org.id)).filter(
+      (c) =>
+        c.providerIdentifier.startsWith('instagram') &&
+        (c.internalId === instagramId || sameName(c, username))
+    );
+    try {
+      for (const channel of mine) {
+        await this._integrationService.removeKey(org.id, channel.id);
+      }
+    } catch {
+      throw new HttpException({ msg: 'Could not stop the channel' }, 500);
+    }
+
+    return { found: mine.length > 0 };
   }
 
   // 422: Meta refused the key, so the same key will not work later. 502: Meta did not answer or asked to wait.

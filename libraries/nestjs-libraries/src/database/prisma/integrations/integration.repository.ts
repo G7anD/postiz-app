@@ -835,6 +835,24 @@ export class IntegrationRepository {
     });
   }
 
+  // brendi.uz module: take the key away and stop publishing, leaving the
+  // channel and every one of its posts where they are. A queued post then ends
+  // in «refresh channel needed», and a new key (which clears refreshNeeded)
+  // starts the channel again.
+  async removeKey(org: string, id: string) {
+    await this._integration.model.integration.update({
+      where: {
+        id,
+        organizationId: org,
+      },
+      data: {
+        token: '',
+        refreshToken: '',
+        refreshNeeded: true,
+      },
+    });
+  }
+
   async disableChannel(org: string, id: string) {
     await this._integration.model.integration.update({
       where: {

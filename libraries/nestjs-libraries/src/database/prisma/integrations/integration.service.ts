@@ -384,6 +384,10 @@ export class IntegrationService {
     }
   }
 
+  async removeKey(org: string, id: string) {
+    return this._integrationRepository.removeKey(org, id);
+  }
+
   async disableChannel(org: string, id: string) {
     return this._integrationRepository.disableChannel(org, id);
   }

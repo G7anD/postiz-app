@@ -28,8 +28,10 @@ const channel = (over: object = {}) => ({ id: 'int-1', internalId: IG, providerI
 describe('PublicImportController', () => {
   const list = jest.fn();
   const save = jest.fn();
+  const removeKey = jest.fn();
+  const enable = jest.fn();
   // nothing else of the service is given: a call to a post or delete method would throw
-  const controller = new PublicImportController({ getIntegrationsList: list, createOrUpdateIntegration: save } as any);
+  const controller = new PublicImportController({ getIntegrationsList: list, createOrUpdateIntegration: save, removeKey, enableChannel: enable } as any);
   const graph = jest.fn();
   const answer = (status: number, json: object) => ({ ok: status < 400, status, json: async () => json });
 
@@ -115,6 +117,47 @@ describe('PublicImportController', () => {
     graph.mockRejectedValue(new Error(TOKEN));
     await expect(run()).rejects.toMatchObject({ status: 502 });
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('switches a switched-off channel on again when the key is handed over', async () => {
+    save.mockResolvedValue({ id: 'int-1', name: 'Avtomaktab', disabled: true });
+    await expect(run()).resolves.toMatchObject({ disabled: false });
+    expect(enable).toHaveBeenCalledWith('org-1', Number.MAX_SAFE_INTEGER, 'int-1');
+    enable.mockClear();
+    save.mockResolvedValue({ id: 'int-1', name: 'Avtomaktab', disabled: false });
+    await run();
+    expect(enable).not.toHaveBeenCalled();
+  });
+
+  const stop = (req = request(), b: object = { instagramId: IG, username: 'avtomaktab' }) => controller.stopInstagram(org, req, b as any);
+
+  it('stops every channel of that account, under either login, and touches no other', async () => {
+    list.mockResolvedValue([
+      channel(),
+      channel({ id: 'int-2', internalId: '999999', providerIdentifier: 'instagram-standalone', profile: 'Avtomaktab' }),
+      channel({ id: 'int-3', internalId: '888888', profile: 'boshqa' }),
+      channel({ id: 'int-4', internalId: IG, providerIdentifier: 'youtube', profile: 'avtomaktab' }),
+    ]);
+    await expect(stop()).resolves.toEqual({ found: true });
+    expect(list).toHaveBeenCalledWith('org-1');
+    expect(removeKey.mock.calls).toEqual([['org-1', 'int-1'], ['org-1', 'int-2']]);
+    expect(save).not.toHaveBeenCalled();
+    expect(graph).not.toHaveBeenCalled();
+  });
+
+  it('an account with no channel is nothing to stop, and a failed write is not a success', async () => {
+    list.mockResolvedValue([]);
+    await expect(stop()).resolves.toEqual({ found: false });
+    list.mockResolvedValue([channel()]);
+    removeKey.mockRejectedValue(new Error('db'));
+    await expect(stop()).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('stopping is behind the same door as the import', async () => {
+    await expect(stop(request({ host: 'nashrchi.avtomaktab.com' }))).rejects.toMatchObject({ status: 404 });
+    await expect(stop(request({}, { authOrgId: 'org-9' }))).rejects.toMatchObject({ status: 403 });
+    await expect(stop(request(), { instagramId: 'x' })).rejects.toMatchObject({ status: 400 });
+    expect(removeKey).not.toHaveBeenCalled();
   });
 
   it('never puts the key in an answer or an error', async () => {
